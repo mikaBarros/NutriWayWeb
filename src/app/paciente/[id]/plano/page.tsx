@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Clock, Plus, Utensils } from 'lucide-react';
+import { ArrowLeft, Clock, Pencil, Plus, Trash2, Utensils } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import Layout from '../../../../components/Layout';
-import { addMeal, getMealPlan, getPatient } from '../../../../services/api';
-import type { MealPlanResponse, PatientResponse } from '../../../../services/types';
+import ConfirmDialog from '../../../../components/ConfirmDialog';
+import { addMeal, deleteMeal, getMealPlan, getPatient, updateMeal } from '../../../../services/api';
+import type { Meal, MealPlanResponse, PatientResponse } from '../../../../services/types';
 
 const MealPlan = () => {
   const params = useParams<{ id: string }>();
@@ -18,6 +19,13 @@ const MealPlan = () => {
   const [time, setTime] = useState('');
   const [items, setItems] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editItems, setEditItems] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Meal | null>(null);
   const router = useRouter();
 
   const loadPlan = useCallback(async () => {
@@ -64,6 +72,61 @@ const MealPlan = () => {
     }
   };
 
+  const startEdit = (meal: Meal) => {
+    setShowForm(false);
+    setError('');
+    setEditingMeal(meal);
+    setEditName(meal.meal);
+    setEditTime(meal.time);
+    setEditItems(meal.items.join('\n'));
+  };
+
+  const cancelEdit = () => {
+    setEditingMeal(null);
+    setEditName('');
+    setEditTime('');
+    setEditItems('');
+    setError('');
+  };
+
+  const submitEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingMeal) return;
+    setEditSaving(true);
+    setError('');
+    try {
+      await updateMeal({
+        mealId: editingMeal.id,
+        name: editName.trim(),
+        time: editTime,
+        items: editItems.split('\n')
+      });
+      cancelEdit();
+      await loadPlan();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao editar refeição.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const meal = deleteTarget;
+    setDeletingId(meal.id);
+    setError('');
+    try {
+      await deleteMeal(meal.id);
+      if (editingMeal?.id === meal.id) cancelEdit();
+      await loadPlan();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir refeição.');
+    } finally {
+      setDeletingId(null);
+      setDeleteTarget(null);
+    }
+  };
+
   if (loading) return <Layout><div className="page">Carregando...</div></Layout>;
   if (!patient || !plan) return <Layout><div className="page">{error || 'Plano não encontrado.'}</div></Layout>;
 
@@ -103,6 +166,30 @@ const MealPlan = () => {
           </form>
         )}
 
+        {editingMeal && (
+          <form className="info-card form-card" onSubmit={submitEdit}>
+            <h3>Editar refeição</h3>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="editMealName">Nome da refeição *</label>
+                <input id="editMealName" className="form-control" required value={editName} onChange={event => setEditName(event.target.value)} placeholder="Ex.: Café da manhã"/>
+              </div>
+              <div className="field">
+                <label htmlFor="editMealTime">Horário</label>
+                <input id="editMealTime" className="form-control" type="time" value={editTime} onChange={event => setEditTime(event.target.value)}/>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="editMealItems">Itens (um por linha)</label>
+              <textarea id="editMealItems" className="form-control" value={editItems} onChange={event => setEditItems(event.target.value)} placeholder={'1 ovo mexido\n1 fatia de pão integral'}/>
+            </div>
+            <div className="form-actions">
+              <button className="primary" type="submit" disabled={editSaving}>{editSaving ? 'Salvando...' : 'Salvar alterações'}</button>
+              <button className="soft-button secondary" type="button" onClick={cancelEdit}>Cancelar</button>
+            </div>
+          </form>
+        )}
+
         {error && <p className="form-message error">{error}</p>}
 
         <div className="meal-list">
@@ -114,9 +201,28 @@ const MealPlan = () => {
                 <h3><Utensils/> {meal.meal}</h3>
                 <ul>{meal.items.map((item, index) => <li key={`${meal.id}-${index}`}>{item}</li>)}</ul>
               </div>
+              <div className="meal-actions">
+                <button className="icon-button" type="button" title="Editar refeição" onClick={() => startEdit(meal)} disabled={deletingId !== null}>
+                  <Pencil/>
+                </button>
+                <button className="icon-button danger" type="button" title="Excluir refeição" onClick={() => setDeleteTarget(meal)} disabled={deletingId === meal.id}>
+                  <Trash2/>
+                </button>
+              </div>
             </article>
           ))}
         </div>
+
+        <ConfirmDialog
+          open={deleteTarget !== null}
+          title="Confirmar exclusão"
+          message={<>Tem certeza que deseja excluir a refeição <strong>{deleteTarget?.meal}</strong>? Esta ação não pode ser desfeita.</>}
+          confirmLabel="Excluir"
+          cancelLabel="Cancelar"
+          loading={deletingId !== null}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setDeleteTarget(null)}
+        />
       </div>
     </Layout>
   );

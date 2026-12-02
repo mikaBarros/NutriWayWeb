@@ -331,6 +331,44 @@ export const addMeal = async (input: {
   }
 };
 
+export const deleteMeal = async (mealId: number) => {
+  const { error } = await supabase().from('meals').delete().eq('id', mealId);
+
+  if (error) throw new Error(error.message);
+};
+
+export const updateMeal = async (input: {
+  mealId: number;
+  name: string;
+  time?: string;
+  items: string[];
+}) => {
+  const client = supabase();
+
+  const { error } = await client
+    .from('meals')
+    .update({ name: input.name, meal_time: input.time || null })
+    .eq('id', input.mealId);
+
+  if (error) throw new Error(error.message);
+
+  const { error: deleteItemsError } = await client
+    .from('meal_items')
+    .delete()
+    .eq('meal_id', input.mealId);
+
+  if (deleteItemsError) throw new Error(deleteItemsError.message);
+
+  const items = input.items.map(item => item.trim()).filter(Boolean);
+  if (items.length > 0) {
+    const { error: itemsError } = await client
+      .from('meal_items')
+      .insert(items.map((description, index) => ({ meal_id: input.mealId, description, sort_order: index })));
+
+    if (itemsError) throw new Error(itemsError.message);
+  }
+};
+
 export const getConsultations = async (): Promise<Consultation[]> => {
   const { data, error } = await supabase()
     .from('consultations')
