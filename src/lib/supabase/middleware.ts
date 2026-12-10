@@ -1,8 +1,13 @@
+
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 const isPublicPath = (pathname: string) =>
-  pathname === '/' || pathname.startsWith('/cadastro') || pathname.startsWith('/auth');
+  pathname === '/' ||
+  pathname.startsWith('/cadastro') ||
+  pathname.startsWith('/auth') ||
+  pathname.startsWith('/recuperar-senha') ||
+  pathname.startsWith('/redefinir-senha');
 
 export const updateSession = async (request: NextRequest) => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,9 +23,15 @@ export const updateSession = async (request: NextRequest) => {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: cookiesToSet => {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options)
+        );
       }
     }
   });
@@ -35,6 +46,7 @@ export const updateSession = async (request: NextRequest) => {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/';
     redirectUrl.searchParams.set('redirect', pathname);
+
     return NextResponse.redirect(redirectUrl);
   }
 
@@ -42,6 +54,7 @@ export const updateSession = async (request: NextRequest) => {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/dashboard';
     redirectUrl.search = '';
+
     return NextResponse.redirect(redirectUrl);
   }
 

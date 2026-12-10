@@ -52,7 +52,9 @@ const Login = () => {
           {error && <p style={{ color: '#a3352b', fontWeight: 600, margin: '0 0 8px' }}>{error}</p>}
           <div className="login-options">
             <label className="check"><input type="checkbox" defaultChecked/><span>salvar login</span></label>
-            <button type="button">esqueceu a senha?</button>
+            <Link href="/recuperar-senha">
+  esqueceu a senha?
+</Link>
           </div>
           <button className="primary big" type="submit" disabled={loading}>{loading ? 'Entrando...' : 'Entrar'}</button>
           <div className="line"></div>
